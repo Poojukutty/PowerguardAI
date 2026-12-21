@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+
+# Logs
+*.log
+
+# Restricted hackathon ML artifacts
+backend/ml/models/
+backend/ml/data/
+backend/ml/datasets/
+demo_data/
+
+# Dataset and derived data files
+*.csv
+*.parquet
+*.pkl
+*.pickle
+*.joblib
+*.cbm
+*.model
+# Local staff account utility scripts
+check_officer.py
+create_staff.py
+reset_admin.py
+reset_officer.py
