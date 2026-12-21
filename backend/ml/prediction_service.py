@@ -2,8 +2,6 @@
 from pathlib import Path
 from datetime import datetime
 
-import pandas as pd
-from catboost import CatBoostClassifier, CatBoostRegressor
 
 from .sla_engine import assess_deadline
 
@@ -29,26 +27,52 @@ def load_model(model_class, filename):
         return None
 
 
-complaint_model = load_model(
-    CatBoostClassifier,
-    "complaint_classifier_catboost.cbm"
+
+# Load heavy ML libraries only when approved model files exist.
+MODEL_FILES = [
+    MODEL_DIR / "complaint_classifier_catboost.cbm",
+    MODEL_DIR / "office_predictor_catboost.cbm",
+    MODEL_DIR / "resolution_time_catboost.cbm"
+]
+
+complaint_model = None
+office_model = None
+resolution_model = None
+pd = None
+
+MODELS_AVAILABLE = all(
+    model_file.exists() for model_file in MODEL_FILES
 )
 
-office_model = load_model(
-    CatBoostClassifier,
-    "office_predictor_catboost.cbm"
-)
+if MODELS_AVAILABLE:
+    try:
+        import pandas as pd
+        from catboost import CatBoostClassifier, CatBoostRegressor
 
-resolution_model = load_model(
-    CatBoostRegressor,
-    "resolution_time_catboost.cbm"
-)
+        complaint_model = load_model(
+            CatBoostClassifier,
+            "complaint_classifier_catboost.cbm"
+        )
 
-MODELS_AVAILABLE = all([
-    complaint_model is not None,
-    office_model is not None,
-    resolution_model is not None
-])
+        office_model = load_model(
+            CatBoostClassifier,
+            "office_predictor_catboost.cbm"
+        )
+
+        resolution_model = load_model(
+            CatBoostRegressor,
+            "resolution_time_catboost.cbm"
+        )
+
+        MODELS_AVAILABLE = all([
+            complaint_model is not None,
+            office_model is not None,
+            resolution_model is not None
+        ])
+
+    except Exception as error:
+        print("ML libraries unavailable:", error)
+        MODELS_AVAILABLE = False
 
 
 SAFETY_KEYWORDS = [
