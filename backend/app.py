@@ -309,11 +309,13 @@ def register():
             "message": "Consumer registered successfully"
         }), 201
 
-    except mysql.connector.Error:
-        return jsonify({
-            "status": "error",
-            "message": "Registration failed. Please try again."
-        }), 500
+    except mysql.connector.Error as error:
+    print("REGISTRATION DATABASE ERROR:", repr(error))
+
+    return jsonify({
+        "status": "error",
+        "message": "Registration failed. Please try again."
+    }), 500
 
 @app.route("/api/admin/create-officer", methods=["POST"])
 @jwt_required()
