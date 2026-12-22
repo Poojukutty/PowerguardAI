@@ -163,7 +163,9 @@ def predict_complaint(data):
         return {
             "predicted_category": detected_category,
             "category_confidence": None,
-            "suggested_office": None,
+            "suggested_office": OFFICE_RULES.get(
+    detected_category, "Consumer Grievance Cell"
+),
             "office_confidence": None,
             "estimated_resolution_hours": None,
             "estimated_resolution_days": None,
