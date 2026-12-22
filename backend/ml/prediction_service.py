@@ -118,9 +118,50 @@ def predict_complaint(data):
     )
 
     # Never create artificial predictions when models are unavailable.
+   
     if not MODELS_AVAILABLE:
+        # Safe rule-based fallback. This is NOT an ML prediction.
+        description_text = description
+
+        category_rules = {
+            "Power Supply Issue": [
+                "power cut", "no power", "no electricity",
+                "power failure", "outage"
+            ],
+            "Voltage Issue": [
+                "low voltage", "high voltage", "voltage fluctuation",
+                "fluctuation"
+            ],
+            "Billing Issue": [
+                "wrong bill", "high bill", "billing",
+                "overcharge", "bill amount"
+            ],
+            "Meter Issue": [
+                "meter", "meter not working", "meter reading"
+            ],
+            "Electrical Safety Issue": SAFETY_KEYWORDS
+        }
+
+        supplied_type = str(
+            data.get("complaint_type")
+            or data.get("complaintType")
+            or ""
+        ).strip()
+
+        detected_category = None
+
+        if safety_issue:
+            detected_category = "Electrical Safety Issue"
+        elif supplied_type:
+            detected_category = supplied_type
+        else:
+            for category, keywords in category_rules.items():
+                if any(word in description_text for word in keywords):
+                    detected_category = category
+                    break
+
         return {
-            "predicted_category": None,
+            "predicted_category": detected_category,
             "category_confidence": None,
             "suggested_office": None,
             "office_confidence": None,
@@ -132,16 +173,24 @@ def predict_complaint(data):
             "deadline_risk": sla_assessment["sla_status"],
             "sla_deadline": sla_assessment["deadline"],
             "sla_message": sla_assessment["message"],
-            "sla_priority": sla_assessment["priority"],
-            "reason": (
-                "ML models are unavailable in this deployment. "
-                "Manual review is required."
+            "sla_priority": (
+                "URGENT" if safety_issue
+                else sla_assessment["priority"]
             ),
-            "model_type": "ML models unavailable",
+            "reason": (
+                "Urgent electrical safety keywords detected. "
+                "Immediate officer review required."
+                if safety_issue
+                else "Rule-based category guidance only. "
+                     "Trained ML models are unavailable. "
+                     "Officer verification required."
+            ),
+            "model_type": "Rule-based fallback (not ML)",
             "is_demo": False,
             "metadata_complete": False,
             "review_required": True
         }
+
 
     # Features used by the trained official-dataset models.
     common_features = {
