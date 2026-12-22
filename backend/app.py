@@ -131,6 +131,7 @@ def submit_complaint():
 
     # Generate actual ML predictions
     prediction = predict_complaint(data)
+    print("POWERGUARD AI RESULT:", prediction)
 
     connection = None
     cursor = None
