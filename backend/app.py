@@ -589,6 +589,66 @@ def get_my_complaints():
             "message": "Unable to fetch complaints"
         }), 500
 
+@app.route("/api/track-complaint", methods=["POST"])
+def track_complaint():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        reference_id = (data.get("reference_id") or "").strip()
+        mobile = (data.get("mobile") or "").strip()
+
+        if not reference_id or not mobile:
+            return jsonify({
+                "status": "error",
+                "message": "Complaint reference number and mobile number are required"
+            }), 400
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                reference_id,
+                complaint_type,
+                district,
+                status,
+                created_at
+            FROM complaints
+            WHERE reference_id = %s
+              AND mobile = %s
+            LIMIT 1
+        """, (reference_id, mobile))
+
+        complaint = cursor.fetchone()
+
+        cursor.close()
+        connection.close()
+
+        if not complaint:
+            return jsonify({
+                "status": "error",
+                "message": "No complaint found. Please check your reference number and mobile number."
+            }), 404
+
+        return jsonify({
+            "status": "success",
+            "complaint": complaint
+        }), 200
+
+    except mysql.connector.Error as error:
+        print("TRACK COMPLAINT DATABASE ERROR:", error, flush=True)
+        return jsonify({
+            "status": "error",
+            "message": "Unable to track complaint due to a database error"
+        }), 500
+
+    except Exception as error:
+        print("TRACK COMPLAINT ERROR:", error, flush=True)
+        return jsonify({
+            "status": "error",
+            "message": "Unable to track complaint"
+        }), 500
+
 
 @app.route("/api/officer/complaints", methods=["GET"])
 @jwt_required()
