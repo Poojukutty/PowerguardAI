@@ -1,8 +1,9 @@
 
 from datetime import datetime, timedelta
 
+# Existing SLA rules supplied for the project.
+# Verify applicability with the relevant DISCOM before claiming official compliance.
 
-# Official response-time rules
 SLA_RULES = {
     "normal_fuse_off_urban": {
         "hours": 6,
@@ -42,30 +43,46 @@ SLA_RULES = {
     },
     "voltage_variation_15_days": {
         "days": 15,
-        "description": "Voltage variation improvement"
+        "description": "Voltage Variation Improvement"
     },
     "voltage_network_11kv_120_days": {
         "days": 120,
-        "description": "Voltage network enhancement - up to 11 KV"
+        "description": "Voltage Network Enhancement - 11 KV"
     },
     "voltage_network_33kv_180_days": {
         "days": 180,
-        "description": "Voltage network enhancement - up to 33 KV"
+        "description": "Voltage Network Enhancement - 33 KV"
     },
     "burnt_meter_30_working_days": {
         "working_days": 30,
-        "description": "Burnt meter - not attributable to consumer"
+        "description": "Burnt Meter - Not Attributable to Consumer"
     },
     "burnt_meter_15_days": {
         "days": 15,
-        "description": "Burnt meter - other cases after payment"
+        "description": "Burnt Meter - Other Cases After Payment"
     }
+}
+
+# Category mapping. Urban/rural-specific rules are deliberately
+# not selected automatically without verified location information.
+CATEGORY_SLA_MAP = {
+    "billing issue": "billing",
+    "billing": "billing",
+    "voltage issue": "voltage_variation_15_days",
+    "voltage variation": "voltage_variation_15_days",
+    "meter issue": None,
+    "burnt meter": None,
+    "transformer issue": None,
+    "line breakdown": None,
+    "power supply issue": None,
+    "electrical safety issue": None,
+    "new connection": None,
+    "street light issue": None,
+    "other": None
 }
 
 
 def add_working_days(start_date, working_days):
-    """Add working days, excluding Saturdays and Sundays."""
-
     current_date = start_date
     added_days = 0
 
@@ -79,50 +96,41 @@ def add_working_days(start_date, working_days):
 
 
 def calculate_deadline(complaint_datetime, rule_code):
-    """Calculate deadline using an explicitly selected official rule."""
-
     if rule_code not in SLA_RULES:
         raise ValueError("Unknown SLA rule code")
 
     rule = SLA_RULES[rule_code]
 
     if "hours" in rule:
-        deadline = complaint_datetime + timedelta(
-            hours=rule["hours"]
-        )
+        return complaint_datetime + timedelta(hours=rule["hours"])
 
-    elif "working_days" in rule:
+    if "working_days" in rule:
         deadline_date = add_working_days(
             complaint_datetime.date(),
             rule["working_days"]
         )
-
-        deadline = datetime.combine(
+        return datetime.combine(
             deadline_date,
             complaint_datetime.time()
         )
 
-    else:
-        deadline = complaint_datetime + timedelta(
-            days=rule["days"]
-        )
+    return complaint_datetime + timedelta(days=rule["days"])
 
-    return deadline
+
+def get_rule_for_category(category):
+    if not category:
+        return None
+
+    return CATEGORY_SLA_MAP.get(category.strip().lower())
 
 
 def assess_deadline(
     complaint_datetime,
     rule_code=None,
     current_datetime=None,
-    safety_urgent=False
+    safety_urgent=False,
+    complaint_category=None
 ):
-    """
-    Assess complaint deadline and urgency.
-
-    No rule is automatically assigned based only on complaint type.
-    An explicitly verified rule_code must be provided.
-    """
-
     if current_datetime is None:
         current_datetime = datetime.now()
 
@@ -131,10 +139,10 @@ def assess_deadline(
             "Complaint and current datetime must use the same timezone"
         )
 
-    if safety_urgent:
-        priority = "URGENT"
-    else:
-        priority = "NORMAL"
+    if rule_code is None and complaint_category:
+        rule_code = get_rule_for_category(complaint_category)
+
+    priority = "URGENT" if safety_urgent else "NORMAL"
 
     if rule_code is None or rule_code not in SLA_RULES:
         return {
@@ -142,8 +150,10 @@ def assess_deadline(
             "sla_status": "DEADLINE_NOT_CONFIGURED",
             "priority": priority,
             "hours_remaining": None,
+            "rule": None,
             "message": (
-                "Applicable official SLA rule needs verification."
+                "No verified applicable SLA rule. "
+                "Officer must confirm the correct rule."
             )
         }
 
@@ -156,18 +166,20 @@ def assess_deadline(
         deadline - current_datetime
     ).total_seconds()
 
-    hours_remaining = round(
-        remaining_seconds / 3600, 2
-    )
+    hours_remaining = round(remaining_seconds / 3600, 2)
 
     if remaining_seconds < 0:
         sla_status = "OVERDUE"
-
     elif remaining_seconds <= 6 * 3600:
         sla_status = "DUE_SOON"
-
     else:
         sla_status = "ON_TRACK"
+
+    messages = {
+        "OVERDUE": "Complaint has exceeded its configured SLA deadline.",
+        "DUE_SOON": "Complaint is approaching its configured SLA deadline.",
+        "ON_TRACK": "Complaint is within its configured SLA deadline."
+    }
 
     return {
         "deadline": deadline.isoformat(),
@@ -175,9 +187,5 @@ def assess_deadline(
         "sla_status": sla_status,
         "priority": priority,
         "hours_remaining": hours_remaining,
-        "message": {
-            "OVERDUE": "Complaint has exceeded its SLA deadline.",
-            "DUE_SOON": "Complaint is approaching its SLA deadline.",
-            "ON_TRACK": "Complaint is within its SLA deadline."
-        }[sla_status]
+        "message": messages[sla_status]
     }
